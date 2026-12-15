@@ -2801,3 +2801,18 @@ body.guest-view .board-stage {
     padding: 7px;
   }
 }
+
+/* Clear inline All Games back button */
+.compact-back {
+  width: auto !important;
+  height: auto !important;
+  padding: 5px 12px !important;
+  font-size: 0.76rem !important;
+  font-weight: 700 !important;
+}
+
+.mg-actions .ghost-btn.compact,
+.mg-actions .primary-btn.compact {
+  width: auto;
+  min-height: 42px;
+}

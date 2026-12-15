@@ -139,6 +139,9 @@ export class TicTacToeGame {
         </div>
 
         <div class="mg-actions">
+          <button type="button" class="ghost-btn compact" data-action="hub">
+            ← All Games
+          </button>
           <button type="button" class="primary-btn compact" data-action="rematch">
             ↻ New Round
           </button>
@@ -148,6 +151,9 @@ export class TicTacToeGame {
 
     this.el.querySelectorAll(".ttt-cell").forEach((btn) => {
       btn.addEventListener("click", () => this.makeMove(Number(btn.dataset.idx)));
+    });
+    this.el.querySelector('[data-action="hub"]').addEventListener("click", () => {
+      this.hooks.onBackToHub?.();
     });
     this.el.querySelector('[data-action="rematch"]').addEventListener("click", () => {
       this.starter = 1 - this.starter;
@@ -312,6 +318,9 @@ export class Connect4Game {
         <div class="c4-board">${cellsHtml}</div>
 
         <div class="mg-actions">
+          <button type="button" class="ghost-btn compact" data-action="hub">
+            ← All Games
+          </button>
           <button type="button" class="primary-btn compact" data-action="rematch">
             ↻ New Round
           </button>
@@ -321,6 +330,9 @@ export class Connect4Game {
 
     this.el.querySelectorAll(".c4-slot").forEach((btn) => {
       btn.addEventListener("click", () => this.dropDisc(Number(btn.dataset.col)));
+    });
+    this.el.querySelector('[data-action="hub"]').addEventListener("click", () => {
+      this.hooks.onBackToHub?.();
     });
     this.el.querySelector('[data-action="rematch"]').addEventListener("click", () => {
       this.starter = 1 - this.starter;
@@ -477,6 +489,9 @@ export class MemoryMatchGame {
         </div>
 
         <div class="mg-actions">
+          <button type="button" class="ghost-btn compact" data-action="hub">
+            ← All Games
+          </button>
           <button type="button" class="primary-btn compact" data-action="rematch">
             ↻ Shuffle New Deck
           </button>
@@ -486,6 +501,9 @@ export class MemoryMatchGame {
 
     this.el.querySelectorAll(".mem-card").forEach((btn) => {
       btn.addEventListener("click", () => this.flipCard(Number(btn.dataset.idx)));
+    });
+    this.el.querySelector('[data-action="hub"]').addEventListener("click", () => {
+      this.hooks.onBackToHub?.();
     });
     this.el.querySelector('[data-action="rematch"]').addEventListener("click", () => {
       this.starter = 1 - this.starter;

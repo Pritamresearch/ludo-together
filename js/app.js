@@ -1,8 +1,8 @@
 import { sound } from "./audio.js";
 import { getGlobalTrackIndex, getTokenPercent, renderBoard } from "./board.js";
 import { LudoGame } from "./game.js";
-import { Connect4Game, MemoryMatchGame, TicTacToeGame } from "./minigames.js?v=6";
-import { OnlineManager, normalizeRoomCode } from "./online.js?v=6";
+import { Connect4Game, MemoryMatchGame, TicTacToeGame } from "./minigames.js?v=7";
+import { OnlineManager, normalizeRoomCode } from "./online.js?v=7";
 import { CATEGORY_LABELS, PromptDeck } from "./prompts.js";
 
 const PREFS_KEY = "ludo_for_two_prefs_v1";
@@ -1318,6 +1318,7 @@ const miniHooks = {
     else if (name === "nope") sound.nope();
   },
   vibrate: (pat) => vibrate(pat),
+  onBackToHub: () => showGameView("hub", { broadcast: true }),
 };
 
 const tttGame = new TicTacToeGame(miniGameStage, miniHooks);
@@ -1370,6 +1371,15 @@ function showGameView(view, { broadcast = true, deck = null, starter = 0 } = {})
 }
 
 $("btnHub").addEventListener("click", () => {
+  showGameView("hub", { broadcast: true });
+});
+
+$("btnLudoBackHub").addEventListener("click", () => {
+  showGameView("hub", { broadcast: true });
+});
+
+$("btnWinHub").addEventListener("click", () => {
+  winModal.classList.add("hidden");
   showGameView("hub", { broadcast: true });
 });
 

@@ -13,7 +13,7 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=6" />
+    <link rel="stylesheet" href="styles.css?v=7" />
   </head>
   <body data-theme="rose-sage">
     <!-- Subtle floating ambiance particles -->
@@ -211,6 +211,9 @@
         </div>
 
         <div class="board-footer">
+          <button type="button" id="btnLudoBackHub" class="pill-btn compact-back">
+            ← All Games
+          </button>
           <span id="modeBadge" class="mode-badge">♥ Date Night On</span>
           <span class="tip-text tip-desktop">Spacebar rolls • Click glowing piece to move</span>
           <span class="tip-text tip-mobile">Tap glowing piece to move</span>
@@ -536,7 +539,8 @@
         </div>
         <div class="setup-actions">
           <button id="btnRematch" class="primary-btn">Play Rematch ♥</button>
-          <button id="btnWinSettings" class="ghost-btn">Change Settings</button>
+          <button id="btnWinHub" class="ghost-btn">← Pick Another Game</button>
+          <button id="btnWinSettings" class="ghost-btn">Settings</button>
         </div>
       </div>
     </div>
@@ -582,6 +586,6 @@
     </aside>
 
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-    <script type="module" src="js/app.js?v=6"></script>
+    <script type="module" src="js/app.js?v=7"></script>
   </body>
 </html>

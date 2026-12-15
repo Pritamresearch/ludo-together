@@ -2593,31 +2593,38 @@ body.guest-view .board-stage {
   width: 100%;
 }
 
-/* Tic-Tac-Toe */
+/* Tic-Tac-Toe (strict fixed 3x3 cells — zero resizing on X/O placement) */
 .ttt-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  width: min(100%, 310px);
+  width: min(100%, 300px, 44dvh);
   aspect-ratio: 1 / 1;
 }
 
 .ttt-cell {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  line-height: 1;
+  overflow: hidden;
   border: 1.5px solid var(--border);
   background: var(--surface-solid);
-  border-radius: 20px;
+  border-radius: 18px;
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 9vw, 3.2rem);
+  font-size: clamp(2rem, 8.5vw, 3rem);
   font-weight: 700;
   cursor: pointer;
   display: grid;
   place-items: center;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05);
-  transition: transform 0.14s ease, border-color 0.14s ease, background 0.18s ease;
+  transition: border-color 0.14s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
 
 .ttt-cell:not(:disabled):hover {
-  transform: scale(1.03);
   border-color: var(--p0);
 }
 
@@ -2631,7 +2638,7 @@ body.guest-view .board-stage {
 .ttt-cell.win {
   background: linear-gradient(145deg, #fff5d6, #fde5a2);
   border-color: var(--accent-gold);
-  transform: scale(1.05);
+  box-shadow: 0 0 0 3px rgba(217, 160, 67, 0.4);
 }
 
 /* Connect 4 */
@@ -2647,9 +2654,9 @@ body.guest-view .board-stage {
 
 .c4-board {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
-  width: 100%;
+  width: min(100%, 420px, 56dvh);
   background: linear-gradient(145deg, var(--board-frame-inner), var(--board-frame));
   padding: 10px;
   border-radius: 20px;
@@ -2657,6 +2664,9 @@ body.guest-view .board-stage {
 }
 
 .c4-slot {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
   aspect-ratio: 1 / 1;
   border: none;
   background: transparent;
@@ -2708,16 +2718,24 @@ body.guest-view .board-stage {
   transform: scale(1.06);
 }
 
-/* Memory Match */
+/* Memory Match (strict fixed 4x4 cards — zero resizing when flipped) */
 .mem-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  width: min(100%, 340px);
+  width: min(100%, 330px, 44dvh);
+  aspect-ratio: 1 / 1;
 }
 
 .mem-card {
-  aspect-ratio: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  line-height: 1;
+  overflow: hidden;
   border: 1.5px solid var(--border);
   border-radius: 16px;
   background: linear-gradient(145deg, var(--p0), var(--p0-dark));
@@ -2727,7 +2745,7 @@ body.guest-view .board-stage {
   place-items: center;
   position: relative;
   box-shadow: 0 5px 12px rgba(0, 0, 0, 0.12);
-  transition: transform 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
 }
 
 .mem-card:disabled {
@@ -2765,40 +2783,93 @@ body.guest-view .board-stage {
 }
 
 @media (max-width: 640px) {
+  .board-frame {
+    width: min(100%, 49dvh);
+  }
+
+  .game-hub {
+    padding: 4px 10px 12px;
+    align-items: center;
+  }
+
   .hub-card {
-    padding: 18px 14px;
-    border-radius: 24px;
+    padding: 16px 12px;
+    border-radius: 22px;
+    max-height: calc(100dvh - 78px);
+    overflow-y: auto;
   }
 
   .hub-head h2 {
-    font-size: 1.5rem;
+    font-size: 1.4rem;
+  }
+
+  .hub-head p {
+    font-size: 0.8rem;
+  }
+
+  .hub-scoreboard {
+    margin: 12px auto 14px;
+    padding: 6px 12px;
+    gap: 10px;
   }
 
   .hub-grid {
-    gap: 9px;
+    gap: 8px;
   }
 
   .game-tile {
-    padding: 15px 10px;
-    border-radius: 18px;
+    padding: 13px 8px;
+    border-radius: 16px;
+    gap: 4px;
   }
 
   .game-tile-icon {
-    font-size: 30px;
+    font-size: 28px;
   }
 
   .game-tile strong {
-    font-size: 1.05rem;
+    font-size: 1rem;
+  }
+
+  .game-tile span:last-child {
+    font-size: 0.7rem;
+  }
+
+  .mini-stage {
+    padding: 4px 10px 12px;
+    align-items: center;
   }
 
   .mg-wrap {
-    padding: 14px 12px;
+    padding: 12px 10px;
     border-radius: 22px;
+    gap: 10px;
+    max-height: calc(100dvh - 76px);
+  }
+
+  .ttt-grid {
+    gap: 8px;
+    width: min(100%, 290px, 46dvh);
+  }
+
+  .ttt-cell {
+    font-size: clamp(2rem, 11vw, 2.8rem);
+    border-radius: 16px;
+  }
+
+  .mem-grid {
+    gap: 6px;
+    width: min(100%, 300px, 46dvh);
+  }
+
+  .mem-card {
+    border-radius: 12px;
   }
 
   .c4-board {
     gap: 4px;
     padding: 7px;
+    width: min(100%, 360px, 54dvh);
   }
 }
 

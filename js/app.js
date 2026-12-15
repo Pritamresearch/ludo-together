@@ -1,7 +1,7 @@
 import { sound } from "./audio.js";
 import { getGlobalTrackIndex, getTokenPercent, renderBoard } from "./board.js";
 import { LudoGame } from "./game.js";
-import { OnlineManager, normalizeRoomCode } from "./online.js?v=4";
+import { OnlineManager, normalizeRoomCode } from "./online.js?v=5";
 import { CATEGORY_LABELS, PromptDeck } from "./prompts.js";
 
 const PREFS_KEY = "ludo_for_two_prefs_v1";
@@ -86,25 +86,32 @@ const online = new OnlineManager({
       updateHUD();
       setupModal.classList.add("hidden");
 
-      online.send({
-        type: "welcome",
-        theme: state.theme,
-        players: game.players,
-        settings: game.settings,
-        wins: game.wins,
-        tokens: game.tokens,
-        turn: game.turn,
-        enabledCategories: state.enabledCategories,
-      });
+      const sendWelcome = () => {
+        online.send({
+          type: "welcome",
+          theme: state.theme,
+          players: game.players,
+          settings: game.settings,
+          wins: game.wins,
+          tokens: game.tokens,
+          turn: game.turn,
+          enabledCategories: state.enabledCategories,
+        });
+      };
+      sendWelcome();
+      setTimeout(sendWelcome, 450);
       showToast(`Partner joined room ${roomCode}! You're Player 1 ♥`, 2600);
     } else if (role === "guest") {
       document.body.classList.add("guest-view");
-      // Ask host for welcome snapshot as a safety net
-      setTimeout(() => {
-        if (!state.hasActiveMatch && online.isOnline()) {
-          online.send({ type: "request-welcome" });
-        }
-      }, 800);
+      // Actively request host's welcome snapshot (names, avatars, theme, state) until received
+      let tries = 0;
+      const askWelcome = () => {
+        if (state.hasActiveMatch || !online.isOnline() || tries >= 5) return;
+        tries += 1;
+        online.send({ type: "request-welcome" });
+        setTimeout(askWelcome, 900);
+      };
+      askWelcome();
     }
   },
   onClose: () => {

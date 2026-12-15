@@ -354,20 +354,7 @@ export class OnlineManager {
     this.conn = conn;
     this.remotePeerId = conn.peer;
 
-    const markOpen = () => {
-      if (this.connected && this.conn === conn) return;
-      this.connected = true;
-      this.startHeartbeat();
-      this.setStatus(`Connected • Room ${this.roomCode}`, "connected");
-      this.cb.onOpen?.({ role: this.role, roomCode: this.roomCode });
-    };
-
-    if (conn.open) {
-      markOpen();
-    } else {
-      conn.once("open", markOpen);
-    }
-
+    // Attach data/close/error listeners FIRST so no early packets are ever missed
     conn.on("data", (payload) => {
       if (!payload || typeof payload !== "object") return;
       if (payload.type === "__ping") {
@@ -392,6 +379,20 @@ export class OnlineManager {
     conn.on("error", () => {
       this.cb.onError?.("Connection hiccup — please check your network.");
     });
+
+    const markOpen = () => {
+      if (this.connected && this.conn === conn) return;
+      this.connected = true;
+      this.startHeartbeat();
+      this.setStatus(`Connected • Room ${this.roomCode}`, "connected");
+      this.cb.onOpen?.({ role: this.role, roomCode: this.roomCode });
+    };
+
+    if (conn.open) {
+      markOpen();
+    } else {
+      conn.once("open", markOpen);
+    }
   }
 
   send(payload) {

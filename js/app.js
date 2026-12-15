@@ -1,9 +1,10 @@
 import { sound } from "./audio.js";
 import { getGlobalTrackIndex, getTokenPercent, renderBoard } from "./board.js";
 import { LudoGame } from "./game.js";
-import { Connect4Game, MemoryMatchGame, TicTacToeGame } from "./minigames.js?v=7";
-import { OnlineManager, normalizeRoomCode } from "./online.js?v=8";
+import { Connect4Game, MemoryMatchGame, TicTacToeGame } from "./minigames.js?v=10";
+import { OnlineManager, normalizeRoomCode } from "./online.js?v=10";
 import { CATEGORY_LABELS, PromptDeck } from "./prompts.js";
+import { SnakeArcadeGame, SnakesLaddersGame } from "./snakes.js?v=10";
 
 const PREFS_KEY = "ludo_for_two_prefs_v1";
 
@@ -1113,6 +1114,15 @@ async function handleOnlineMessage(msg) {
       memGame.handleRemote(msg);
       break;
     }
+    case "mg-sl-roll":
+    case "mg-sl-reset": {
+      slGame.handleRemote(msg);
+      break;
+    }
+    case "mg-snake-score": {
+      snakeGame.handleRemote(msg);
+      break;
+    }
     case "roll": {
       await handleRoll(msg.pid, { remote: true, forcedValue: msg.value });
       break;
@@ -1318,6 +1328,7 @@ const miniHooks = {
   },
   sound: (name, arg) => {
     if (name === "hop") sound.hop(arg || 0);
+    else if (name === "diceRoll") sound.diceRoll();
     else if (name === "win") sound.win();
     else if (name === "heart") sound.heart();
     else if (name === "nope") sound.nope();
@@ -1329,6 +1340,8 @@ const miniHooks = {
 const tttGame = new TicTacToeGame(miniGameStage, miniHooks);
 const c4Game = new Connect4Game(miniGameStage, miniHooks);
 const memGame = new MemoryMatchGame(miniGameStage, miniHooks);
+const slGame = new SnakesLaddersGame(miniGameStage, miniHooks);
+const snakeGame = new SnakeArcadeGame(miniGameStage, miniHooks);
 
 function updateHubScoreboard() {
   $("hubAvatar0").textContent = game.players[0].avatar;
@@ -1343,6 +1356,9 @@ function updateHubScoreboard() {
 }
 
 function showGameView(view, { broadcast = true, deck = null, starter = 0 } = {}) {
+  // Always stop Snake arcade timer/key listener when switching views
+  snakeGame.destroy();
+
   state.activeView = view;
   const isHub = view === "hub";
   const isLudo = view === "ludo";
@@ -1364,6 +1380,10 @@ function showGameView(view, { broadcast = true, deck = null, starter = 0 } = {})
     c4Game.reset({ starter, broadcast: false });
   } else if (view === "memory") {
     memGame.reset({ starter, deck, broadcast: false });
+  } else if (view === "snakesladders") {
+    slGame.reset({ starter, broadcast: false });
+  } else if (view === "snake") {
+    snakeGame.reset();
   }
 
   if (broadcast && online.isOnline()) {
@@ -1392,7 +1412,18 @@ document.querySelectorAll(".game-tile").forEach((tile) => {
   tile.addEventListener("click", () => {
     const chosen = tile.dataset.game;
     showGameView(chosen, { broadcast: true, starter: 0 });
-    const label = chosen === "tictactoe" ? "Tic-Tac-Toe" : chosen === "connect4" ? "Connect 4" : chosen === "memory" ? "Memory Match" : "Ludo";
+    const label =
+      chosen === "tictactoe"
+        ? "Tic-Tac-Toe"
+        : chosen === "connect4"
+        ? "Connect 4"
+        : chosen === "memory"
+        ? "Memory Match"
+        : chosen === "snakesladders"
+        ? "Snakes & Ladders"
+        : chosen === "snake"
+        ? "Snake"
+        : "Ludo";
     showToast(`Starting ${label}! Have fun ♥`, 1800);
   });
 });

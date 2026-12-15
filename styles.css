@@ -2887,3 +2887,140 @@ body.guest-view .board-stage {
   width: auto;
   min-height: 42px;
 }
+
+/* ============================================================
+   Snakes & Ladders (10x10 SVG Board) & Classic Snake Arcade
+   ============================================================ */
+
+.sl-board {
+  position: relative;
+  width: min(100%, 380px, 50dvh);
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 3px solid var(--board-frame);
+  box-shadow: var(--shadow-md);
+  background: var(--board-bg);
+}
+
+.sl-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sl-token {
+  position: absolute;
+  width: 7.4%;
+  height: 7.4%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: clamp(9px, 1.8vw, 13px);
+  font-weight: 800;
+  border: 2px solid #fff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  transition: left 0.16s ease, top 0.16s ease;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.sl-token.p0 {
+  background: radial-gradient(circle at 32% 28%, #f47a92, var(--p0) 60%, var(--p0-dark) 100%);
+}
+
+.sl-token.p1 {
+  background: radial-gradient(circle at 32% 28%, #5ab5a5, var(--p1) 60%, var(--p1-dark) 100%);
+}
+
+.sl-actions {
+  gap: 8px;
+}
+
+.sl-roll-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sl-die {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+/* Classic Snake Canvas + D-Pad */
+.snake-canvas {
+  width: min(100%, 310px, 38dvh);
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  border: 3px solid var(--board-frame);
+  box-shadow: var(--shadow-md);
+  touch-action: none;
+  display: block;
+}
+
+.snake-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(2, 42px);
+  gap: 6px;
+  justify-content: center;
+}
+
+.dpad-btn {
+  border: 1.5px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--ink);
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.dpad-btn:active {
+  transform: scale(0.92);
+  background: var(--p1-soft);
+  border-color: var(--p1);
+}
+
+.dpad-btn.up { grid-area: 1 / 2; }
+.dpad-btn.left { grid-area: 2 / 1; }
+.dpad-btn.down { grid-area: 2 / 2; }
+.dpad-btn.right { grid-area: 2 / 3; }
+
+@media (max-width: 640px) {
+  .game-tile {
+    padding: 11px 7px;
+  }
+
+  .game-tile-icon {
+    font-size: 24px;
+  }
+
+  .sl-board {
+    width: min(100%, 340px, 48dvh);
+  }
+
+  .snake-wrap {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .snake-canvas {
+    width: min(100%, 270px, 34dvh);
+  }
+
+  .snake-dpad {
+    grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(2, 40px);
+    gap: 5px;
+  }
+}

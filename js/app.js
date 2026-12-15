@@ -1046,11 +1046,12 @@ async function handleOnlineMessage(msg) {
         state.enabledCategories = msg.enabledCategories;
       }
       state.hasActiveMatch = true;
+      document.body.classList.add("guest-view");
       redrawBoard();
       syncTokens();
       updateHUD();
       setupModal.classList.add("hidden");
-      showToast(`Joined! You're Player 2 (${game.players[1].name}) ♥`, 2600);
+      showToast(`Joined! You're ${game.players[1].name} (Bottom-Left) ♥`, 2600);
       break;
     }
     case "roll": {

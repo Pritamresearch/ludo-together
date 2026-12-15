@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#fbf2ec" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>Ludo Together — Two-Player Edition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body data-theme="rose-sage">
+    <!-- Subtle floating ambiance particles -->
+    <div class="ambiance" aria-hidden="true">
+      <span class="orb orb-1"></span>
+      <span class="orb orb-2"></span>
+      <span class="orb orb-3"></span>
+    </div>
+
+    <!-- Confetti / Hearts Celebration Canvas -->
+    <canvas id="celebrationCanvas" aria-hidden="true"></canvas>
+
+    <!-- Floating Live Reactions Overlay -->
+    <div id="reactionLayer" class="reaction-layer" aria-hidden="true"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">♥</span>
+        <div>
+          <h1 class="brand-title">Ludo Together</h1>
+          <p class="brand-sub" id="brandSub">Two-Player Edition</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnVoice" class="pill-btn voice-btn hidden" title="Toggle voice chat" aria-label="Toggle voice chat">
+          <span id="voiceIcon">🎙️</span>
+          <span class="btn-label" id="voiceLabel">Mic Off</span>
+        </button>
+        <button id="btnChat" class="pill-btn chat-btn hidden" title="Open chat" aria-label="Open chat">
+          <span>💬</span>
+          <span class="btn-label">Chat</span>
+          <span id="chatBadge" class="unread-badge hidden">0</span>
+        </button>
+        <button id="btnSound" class="icon-btn" title="Toggle sound" aria-label="Toggle sound">
+          <span class="icon-sound-on">🔊</span>
+          <span class="icon-sound-off hidden">🔇</span>
+        </button>
+        <button id="btnPrompts" class="pill-btn" title="View or customize prompt cards">
+          <span>💌</span>
+          <span class="btn-label">Prompts</span>
+        </button>
+        <button id="btnRules" class="pill-btn" title="How to play">
+          <span>✨</span>
+          <span class="btn-label">Rules</span>
+        </button>
+        <button id="btnSetup" class="pill-btn" title="New game & settings">
+          <span>⚙️</span>
+          <span class="btn-label">New Game</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Game Layout -->
+    <main class="arena">
+      <!-- Player 1 Card (Rose / Bottom-Left) -->
+      <aside class="player-card" id="cardP0" data-player="0">
+        <div class="player-card-glow"></div>
+        <div class="player-header">
+          <button class="avatar-badge" id="avatarP0" title="Player 1">🌹</button>
+          <div class="player-meta">
+            <h2 class="player-name" id="nameP0">Partner A</h2>
+            <div class="player-role">
+              <span class="color-dot dot-p0"></span>
+              <span id="statusP0">Waiting…</span>
+            </div>
+          </div>
+          <div class="win-pill" title="Wins in this series">
+            <span>🏆</span>
+            <span id="winsP0">0</span>
+          </div>
+        </div>
+
+        <div class="token-progress">
+          <div class="progress-dots" id="progressP0" aria-label="Tokens home">
+            <span class="prog-dot"></span>
+            <span class="prog-dot"></span>
+            <span class="prog-dot"></span>
+            <span class="prog-dot"></span>
+          </div>
+          <span class="progress-label" id="homeCountP0">0 / 4 home</span>
+        </div>
+
+        <div class="dice-dock" id="diceDockP0">
+          <button class="roll-btn" id="rollBtnP0" disabled>
+            <div class="dice-scene">
+              <div class="dice-cube" id="diceP0" data-face="1">
+                <div class="dice-face f1"><span class="pip"></span></div>
+                <div class="dice-face f2"><span class="pip"></span><span class="pip"></span></div>
+                <div class="dice-face f3"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+                <div class="dice-face f4"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+                <div class="dice-face f5"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+                <div class="dice-face f6"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+              </div>
+            </div>
+            <span class="roll-caption">Tap to Roll</span>
+          </button>
+        </div>
+
+        <div class="player-stats">
+          <div class="mini-stat">
+            <span class="mini-val" id="capturesP0">0</span>
+            <span class="mini-lbl">Captures</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-val" id="sixesP0">0</span>
+            <span class="mini-lbl">Sixes</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-val" id="heartsP0">0</span>
+            <span class="mini-lbl">Hearts</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Board Stage -->
+      <section class="board-stage">
+        <div class="turn-banner" id="turnBanner">
+          <span class="turn-indicator" id="turnDot"></span>
+          <span id="turnMessage">Press Roll or Space to begin!</span>
+          <span class="streak-chip hidden" id="streakChip">6×1</span>
+        </div>
+
+        <div class="board-frame">
+          <div class="board-wrap" id="boardWrap">
+            <svg
+              id="ludoSvg"
+              viewBox="0 0 600 600"
+              role="img"
+              aria-label="Ludo Together game board"
+            ></svg>
+            <!-- HTML Token Overlay for ultra-smooth spring hops & accessible clicks -->
+            <div id="tokenLayer" class="token-layer"></div>
+          </div>
+        </div>
+
+        <div class="board-footer">
+          <span id="modeBadge" class="mode-badge">♥ Date Night On</span>
+          <span class="tip-text tip-desktop">Spacebar rolls • Click glowing piece to move</span>
+          <span class="tip-text tip-mobile">Tap glowing piece to move</span>
+        </div>
+      </section>
+
+      <!-- Player 2 Card (Sage / Top-Right) -->
+      <aside class="player-card" id="cardP1" data-player="1">
+        <div class="player-card-glow"></div>
+        <div class="player-header">
+          <button class="avatar-badge" id="avatarP1" title="Player 2">🌿</button>
+          <div class="player-meta">
+            <h2 class="player-name" id="nameP1">Partner B</h2>
+            <div class="player-role">
+              <span class="color-dot dot-p1"></span>
+              <span id="statusP1">Waiting…</span>
+            </div>
+          </div>
+          <div class="win-pill" title="Wins in this series">
+            <span>🏆</span>
+            <span id="winsP1">0</span>
+          </div>
+        </div>
+
+        <div class="token-progress">
+          <div class="progress-dots" id="progressP1" aria-label="Tokens home">
+            <span class="prog-dot"></span>
+            <span class="prog-dot"></span>
+            <span class="prog-dot"></span>
+            <span class="prog-dot"></span>
+          </div>
+          <span class="progress-label" id="homeCountP1">0 / 4 home</span>
+        </div>
+
+        <div class="dice-dock" id="diceDockP1">
+          <button class="roll-btn" id="rollBtnP1" disabled>
+            <div class="dice-scene">
+              <div class="dice-cube" id="diceP1" data-face="1">
+                <div class="dice-face f1"><span class="pip"></span></div>
+                <div class="dice-face f2"><span class="pip"></span><span class="pip"></span></div>
+                <div class="dice-face f3"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+                <div class="dice-face f4"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+                <div class="dice-face f5"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+                <div class="dice-face f6"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+              </div>
+            </div>
+            <span class="roll-caption">Tap to Roll</span>
+          </button>
+        </div>
+
+        <div class="player-stats">
+          <div class="mini-stat">
+            <span class="mini-val" id="capturesP1">0</span>
+            <span class="mini-lbl">Captures</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-val" id="sixesP1">0</span>
+            <span class="mini-lbl">Sixes</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-val" id="heartsP1">0</span>
+            <span class="mini-lbl">Hearts</span>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Setup / Welcome Modal -->
+    <div id="setupModal" class="modal-backdrop">
+      <div class="modal-card setup-card" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+        <div class="modal-hero">
+          <span class="hero-hearts">♥</span>
+          <h2 id="setupTitle">Ludo Together</h2>
+          <p>Cozy pass-and-play Ludo crafted for date nights, laughs, and friendly rivalry.</p>
+        </div>
+
+        <form id="setupForm" class="setup-form">
+          <div class="play-mode-switch" role="tablist" aria-label="Play mode">
+            <button type="button" class="mode-tab active" data-playmode="local" id="tabLocal">
+              📱 Pass &amp; Play
+            </button>
+            <button type="button" class="mode-tab" data-playmode="online" id="tabOnline">
+              🌐 Online + Chat &amp; Voice
+            </button>
+          </div>
+
+          <!-- Online Room Panel -->
+          <div id="onlinePanel" class="online-panel hidden">
+            <div class="online-row">
+              <button type="button" id="btnCreateRoom" class="primary-btn compact">
+                Create Room
+              </button>
+              <div class="join-group">
+                <input
+                  type="text"
+                  id="inputRoomCode"
+                  maxlength="8"
+                  placeholder="Room code"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                />
+                <button type="button" id="btnJoinRoom" class="ghost-btn compact">
+                  Join
+                </button>
+              </div>
+            </div>
+
+            <div id="roomInfoBox" class="room-info hidden">
+              <div>
+                <span class="room-code-label">Room Code</span>
+                <strong id="displayRoomCode">-----</strong>
+              </div>
+              <button type="button" id="btnCopyInvite" class="pill-btn compact-copy">
+                📋 Copy Link
+              </button>
+            </div>
+
+            <p id="onlineStatus" class="online-status">
+              Create a room and share the link so you can play, text &amp; voice chat from two phones.
+            </p>
+          </div>
+
+          <div class="players-grid">
+            <div class="setup-player setup-p0">
+              <div class="setup-player-head">
+                <span class="color-dot dot-p0"></span>
+                <span>Player 1 (Bottom-Left)</span>
+              </div>
+              <input
+                type="text"
+                id="inputName0"
+                maxlength="16"
+                placeholder="Partner A"
+                autocomplete="off"
+              />
+              <div class="avatar-picker" id="pickerP0"></div>
+            </div>
+
+            <div class="setup-player setup-p1">
+              <div class="setup-player-head">
+                <span class="color-dot dot-p1"></span>
+                <span>Player 2 (Top-Right)</span>
+              </div>
+              <input
+                type="text"
+                id="inputName1"
+                maxlength="16"
+                placeholder="Partner B"
+                autocomplete="off"
+              />
+              <div class="avatar-picker" id="pickerP1"></div>
+            </div>
+          </div>
+
+          <div class="setup-section">
+            <label class="section-label">Board Theme</label>
+            <div class="theme-picker" id="themePicker">
+              <button type="button" class="theme-chip active" data-theme="rose-sage">
+                <span class="swatch s-rose"></span><span class="swatch s-sage"></span>
+                <span>Rose &amp; Sage</span>
+              </button>
+              <button type="button" class="theme-chip" data-theme="sunset-ocean">
+                <span class="swatch s-sunset"></span><span class="swatch s-ocean"></span>
+                <span>Sunset &amp; Ocean</span>
+              </button>
+              <button type="button" class="theme-chip" data-theme="midnight-gold">
+                <span class="swatch s-plum"></span><span class="swatch s-gold"></span>
+                <span>Velvet &amp; Gold</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setup-section">
+            <label class="section-label">Game Mode Options</label>
+            <div class="toggles-grid">
+              <label class="toggle-card">
+                <input type="checkbox" id="optDateNight" checked />
+                <div>
+                  <strong>Date Night Prompts ♥</strong>
+                  <span>Pull a sweet or playful card on Heart tiles &amp; captures</span>
+                </div>
+              </label>
+
+              <label class="toggle-card">
+                <input type="checkbox" id="optQuickStart" checked />
+                <div>
+                  <strong>Quick Start</strong>
+                  <span>Start with 1 token already on the board</span>
+                </div>
+              </label>
+
+              <label class="toggle-card">
+                <input type="checkbox" id="optAutoMove" checked />
+                <div>
+                  <strong>Auto-Move Single Choice</strong>
+                  <span>Smoothly move automatically when only 1 piece can go</span>
+                </div>
+              </label>
+
+              <label class="toggle-card">
+                <input type="checkbox" id="optTripleSix" checked />
+                <div>
+                  <strong>Triple-6 Forfeit</strong>
+                  <span>Three 6s in a row skips the turn (classic rule)</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="setup-section" id="promptCatsSection">
+            <label class="section-label">Prompt Card Vibe</label>
+            <div class="chip-row" id="catPicker">
+              <button type="button" class="cat-chip active" data-cat="sweet">🥰 Sweet</button>
+              <button type="button" class="cat-chip active" data-cat="playful">😄 Playful</button>
+              <button type="button" class="cat-chip active" data-cat="deep">🌙 Deep</button>
+              <button type="button" class="cat-chip active" data-cat="custom">✨ Custom</button>
+            </div>
+          </div>
+
+          <div class="setup-actions">
+            <button type="submit" class="primary-btn">Start Playing ♥</button>
+            <button type="button" id="btnResumeGame" class="ghost-btn hidden">Resume Current Match</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Date Night Prompt Card Modal -->
+    <div id="promptModal" class="modal-backdrop hidden">
+      <div class="modal-card prompt-card" role="dialog" aria-modal="true" aria-labelledby="promptTitle">
+        <div class="prompt-badge-row">
+          <span class="prompt-category" id="promptCatBadge">Sweet</span>
+          <span class="prompt-trigger" id="promptTrigger">Heart Tile ♥</span>
+        </div>
+        <div class="prompt-heart-burst" aria-hidden="true">💌</div>
+        <h3 id="promptTitle" class="prompt-actor">For Partner A</h3>
+        <p id="promptText" class="prompt-body"></p>
+        <div class="prompt-actions">
+          <button id="btnPromptSkip" class="ghost-btn">Draw Another</button>
+          <button id="btnPromptDone" class="primary-btn">Done! Continue ♥</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Prompts Manager Modal -->
+    <div id="promptsManagerModal" class="modal-backdrop hidden">
+      <div class="modal-card manager-card" role="dialog" aria-modal="true" aria-labelledby="managerTitle">
+        <div class="modal-head">
+          <h2 id="managerTitle">💌 Prompt Card Deck</h2>
+          <button class="close-btn" data-close="promptsManagerModal" aria-label="Close">×</button>
+        </div>
+        <p class="modal-lead">Add your own inside jokes, dares, or date-night rewards. Saved automatically on this device.</p>
+
+        <form id="addPromptForm" class="add-prompt-form">
+          <input
+            type="text"
+            id="newPromptInput"
+            maxlength="160"
+            placeholder="e.g., Winner picks tonight's dessert or give a 15s hug…"
+            required
+          />
+          <button type="submit" class="primary-btn compact">Add Card</button>
+        </form>
+
+        <div class="deck-tabs" id="deckTabs">
+          <button type="button" class="deck-tab active" data-tab="custom">Custom</button>
+          <button type="button" class="deck-tab" data-tab="sweet">Sweet</button>
+          <button type="button" class="deck-tab" data-tab="playful">Playful</button>
+          <button type="button" class="deck-tab" data-tab="deep">Deep</button>
+        </div>
+
+        <ul id="promptList" class="prompt-list"></ul>
+      </div>
+    </div>
+
+    <!-- Rules Modal -->
+    <div id="rulesModal" class="modal-backdrop hidden">
+      <div class="modal-card rules-card" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+        <div class="modal-head">
+          <h2 id="rulesTitle">✨ How to Play</h2>
+          <button class="close-btn" data-close="rulesModal" aria-label="Close">×</button>
+        </div>
+        <ul class="rules-list">
+          <li><strong>Roll to Start:</strong> You need a <strong>6</strong> to bring a piece out of home (or turn on <em>Quick Start</em> to begin with 1 out).</li>
+          <li><strong>Bonus Rolls:</strong> Rolling a <strong>6</strong>, capturing your partner's piece, or reaching the center home gives you another turn!</li>
+          <li><strong>Safe Spots:</strong> Squares marked with a <strong>★</strong> star or starting arrow are safe. Two of your own pieces on the same square also protect each other.</li>
+          <li><strong>Heart Tiles ♥:</strong> In Date Night mode, landing on a Heart tile or capturing a piece draws a prompt card.</li>
+          <li><strong>Exact Finish:</strong> Roll the exact number needed to glide into the center heart triangle. First to bring all 4 pieces home wins!</li>
+          <li><strong>Triple Sixes:</strong> If enabled, rolling three 6s in a row skips your turn so luck stays fair.</li>
+        </ul>
+        <div class="modal-foot">
+          <button class="primary-btn" data-close="rulesModal">Got It ♥</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Win Celebration Modal -->
+    <div id="winModal" class="modal-backdrop hidden">
+      <div class="modal-card win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+        <div class="win-crown">👑</div>
+        <h2 id="winTitle">Partner A Wins!</h2>
+        <p id="winSubtitle" class="win-sub">All 4 pieces made it home first!</p>
+        <div class="win-reward">
+          <span class="reward-label">Winner's Reward Card</span>
+          <p id="winRewardText">Pick the next movie &amp; get uninterrupted control of the snacks.</p>
+        </div>
+        <div class="win-scorebar">
+          <div><span id="winName0">Partner A</span> <strong id="winScore0">0</strong></div>
+          <span class="vs">♥</span>
+          <div><strong id="winScore1">0</strong> <span id="winName1">Partner B</span></div>
+        </div>
+        <div class="setup-actions">
+          <button id="btnRematch" class="primary-btn">Play Rematch ♥</button>
+          <button id="btnWinSettings" class="ghost-btn">Change Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide-out / Bottom-Sheet In-Game Chat Drawer -->
+    <aside id="chatDrawer" class="chat-drawer hidden" aria-label="In-game chat">
+      <div class="chat-head">
+        <div>
+          <strong>Live Chat</strong>
+          <span class="chat-room-tag" id="chatRoomTag">Online</span>
+        </div>
+        <div class="chat-head-actions">
+          <button type="button" id="btnChatVoice" class="chat-voice-pill" title="Toggle microphone">
+            <span id="chatVoiceIcon">🎙️</span>
+            <span id="chatVoiceText">Mic Off</span>
+          </button>
+          <button type="button" id="btnCloseChat" class="close-btn" aria-label="Close chat">×</button>
+        </div>
+      </div>
+
+      <div class="quick-reactions" aria-label="Quick reactions">
+        <button type="button" class="react-chip" data-emoji="❤️">❤️</button>
+        <button type="button" class="react-chip" data-emoji="😂">😂</button>
+        <button type="button" class="react-chip" data-emoji="😮">😮</button>
+        <button type="button" class="react-chip" data-emoji="🎉">🎉</button>
+        <button type="button" class="react-chip" data-emoji="🔥">🔥</button>
+      </div>
+
+      <div id="chatMessages" class="chat-messages">
+        <div class="chat-empty">Say hi or tap an emoji reaction!</div>
+      </div>
+
+      <form id="chatForm" class="chat-form">
+        <input
+          type="text"
+          id="chatInput"
+          maxlength="240"
+          placeholder="Type a message…"
+          autocomplete="off"
+        />
+        <button type="submit" class="primary-btn compact">Send</button>
+      </form>
+    </aside>
+
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

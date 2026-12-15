@@ -96,15 +96,6 @@ const online = new OnlineManager({
         enabledCategories: state.enabledCategories,
       });
       showToast(`Partner joined room ${roomCode}! You're Player 1 ♥`, 2600);
-    } else if (role === "guest") {
-      // Guest shares their own chosen name & avatar automatically
-      const myName = $("inputName1").value.trim() || game.players[1].name;
-      const myAvatar = $("pickerP1")?.dataset.selected || game.players[1].avatar;
-      online.send({
-        type: "guest-hello",
-        name: myName,
-        avatar: myAvatar,
-      });
     }
   },
   onClose: () => {
@@ -1058,26 +1049,6 @@ async function handleOnlineMessage(msg) {
       updateHUD();
       setupModal.classList.add("hidden");
       showToast(`Joined! You're Player 2 (${game.players[1].name}) ♥`, 2600);
-      break;
-    }
-    case "guest-hello": {
-      if (msg.name || msg.avatar) {
-        game.players[1] = {
-          name: msg.name || game.players[1].name,
-          avatar: msg.avatar || game.players[1].avatar,
-        };
-        redrawBoard();
-        updateHUD();
-        online.send({ type: "players-sync", players: game.players });
-      }
-      break;
-    }
-    case "players-sync": {
-      if (Array.isArray(msg.players) && msg.players.length === 2) {
-        game.players = msg.players;
-        redrawBoard();
-        updateHUD();
-      }
       break;
     }
     case "roll": {

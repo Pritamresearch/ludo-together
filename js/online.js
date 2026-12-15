@@ -408,13 +408,17 @@ export class OnlineManager {
   }
 
   // ============================================================
-  // WebRTC Voice Chat
+  // WebRTC Voice Chat (smooth mobile-safe two-way audio)
   // ============================================================
   ensureRemoteAudio() {
     if (!this.remoteAudio) {
       const audio = document.createElement("audio");
       audio.autoplay = true;
       audio.playsInline = true;
+      audio.muted = false;
+      audio.volume = 1.0;
+      audio.setAttribute("playsinline", "");
+      audio.setAttribute("webkit-playsinline", "");
       audio.style.display = "none";
       document.body.appendChild(audio);
       this.remoteAudio = audio;
@@ -422,16 +426,47 @@ export class OnlineManager {
     return this.remoteAudio;
   }
 
+  unlockAudioPlayback() {
+    if (this.audioCtx && this.audioCtx.state === "suspended") {
+      this.audioCtx.resume().catch(() => {});
+    }
+    if (this.remoteAudio && this.remoteStream && this.remoteAudio.paused) {
+      this.remoteAudio.play().catch(() => {});
+    }
+  }
+
+  getSilentAudioStream() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    try {
+      if (!this.audioCtx) this.audioCtx = new AudioCtx();
+      const dest = this.audioCtx.createMediaStreamDestination();
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      gain.gain.value = 0; // completely silent placeholder track for seamless track swap
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start();
+      this.silentOsc = osc;
+      return dest.stream;
+    } catch {
+      return null;
+    }
+  }
+
   async getMicStream() {
-    if (this.localStream) return this.localStream;
+    if (this.localStream && this.localStream.getAudioTracks().some((t) => t.readyState === "live")) {
+      return this.localStream;
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error("Voice chat requires HTTPS or localhost.");
     }
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
+        echoCancellation: { ideal: true },
+        noiseSuppression: { ideal: true },
+        autoGainControl: { ideal: true },
+        channelCount: 1,
       },
       video: false,
     });
@@ -441,16 +476,36 @@ export class OnlineManager {
     return stream;
   }
 
+  replaceOutgoingAudioTrack(newTrack) {
+    const pc = this.mediaCall?.peerConnection;
+    if (!pc || !pc.getSenders) return false;
+    const sender = pc.getSenders().find((s) => s.track && s.track.kind === "audio");
+    if (sender && typeof sender.replaceTrack === "function") {
+      sender.replaceTrack(newTrack).catch(() => {});
+      return true;
+    }
+    return false;
+  }
+
   async toggleMic() {
     if (!this.connected) {
       throw new Error("Connect with your partner first to use voice chat.");
     }
 
-    if (!this.localStream) {
+    this.unlockAudioPlayback();
+
+    if (!this.localStream || !this.localStream.getAudioTracks().some((t) => t.readyState === "live")) {
       const stream = await this.getMicStream();
+      const audioTrack = stream.getAudioTracks()[0];
       this.voiceActive = true;
-      // Always initiate a fresh bidirectional call with our mic track
-      this.startCall(stream);
+
+      // Smooth upgrade: swap mic track into existing call without dropping audio!
+      if (this.mediaCall && this.mediaCall.open && this.replaceOutgoingAudioTrack(audioTrack)) {
+        // seamlessly upgraded existing call
+      } else {
+        this.startCall(stream);
+      }
+
       this.emitVoiceState();
       this.send({ type: "voice-status", active: true, muted: false });
       return { micOn: true };
@@ -470,21 +525,26 @@ export class OnlineManager {
 
   startCall(stream) {
     if (!this.peer || !this.remotePeerId) return;
-    if (this.mediaCall) {
-      try {
-        this.mediaCall.close();
-      } catch {
-        // ignore
-      }
-    }
+    const oldCall = this.mediaCall;
     const call = this.peer.call(this.remotePeerId, stream);
     this.attachMediaCall(call);
+    if (oldCall) {
+      setTimeout(() => {
+        try {
+          if (this.mediaCall !== oldCall) oldCall.close();
+        } catch {
+          // ignore
+        }
+      }, 300);
+    }
   }
 
   async handleIncomingCall(call) {
     try {
-      if (this.localStream) {
-        call.answer(this.localStream);
+      // Answer with live mic if active, or silent placeholder so future unmute is instant & drop-free
+      const answerStream = this.localStream || this.getSilentAudioStream();
+      if (answerStream) {
+        call.answer(answerStream);
       } else {
         call.answer();
       }
@@ -499,15 +559,23 @@ export class OnlineManager {
   attachMediaCall(call) {
     this.mediaCall = call;
     call.on("stream", (remoteStream) => {
+      // Ignore stale streams from replaced calls
+      if (this.mediaCall !== call) return;
       this.remoteStream = remoteStream;
       const audio = this.ensureRemoteAudio();
       audio.srcObject = remoteStream;
-      audio.play().catch(() => {
-        // Autoplay fallback: user gesture resumes audio
-      });
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          this.cb.onError?.("Tap anywhere on the screen to hear your partner's voice 🔊");
+        });
+      }
       this.startSpeakingMonitor("remote", remoteStream);
+      this.emitVoiceState();
     });
     call.on("close", () => {
+      // Guard against stale close events from a replaced call
+      if (this.mediaCall !== call) return;
       this.stopSpeakingMonitor("remote");
       this.remoteStream = null;
       this.mediaCall = null;
@@ -525,31 +593,44 @@ export class OnlineManager {
       if (this.audioCtx.state === "suspended") {
         this.audioCtx.resume().catch(() => {});
       }
+      this.vadSources = this.vadSources || {};
       const source = this.audioCtx.createMediaStreamSource(stream);
       const analyser = this.audioCtx.createAnalyser();
-      analyser.fftSize = 256;
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.75;
       source.connect(analyser);
-      const data = new Uint8Array(analyser.frequencyBinCount);
-      let wasSpeaking = false;
+      this.vadSources[who] = source;
+
+      const data = new Uint8Array(analyser.fftSize);
+      let isSpeaking = false;
+      let lastLoudAt = 0;
 
       this.vadTimers[who] = setInterval(() => {
         if (who === "local" && !this.micEnabled) {
-          if (wasSpeaking) {
-            wasSpeaking = false;
+          if (isSpeaking) {
+            isSpeaking = false;
             this.cb.onSpeaking?.("local", false);
           }
           return;
         }
-        analyser.getByteFrequencyData(data);
-        let sum = 0;
-        for (let i = 0; i < data.length; i++) sum += data[i];
-        const avg = sum / data.length;
-        const speaking = avg > 18;
-        if (speaking !== wasSpeaking) {
-          wasSpeaking = speaking;
-          this.cb.onSpeaking?.(who, speaking);
+        analyser.getByteTimeDomainData(data);
+        let sumSq = 0;
+        for (let i = 0; i < data.length; i++) {
+          const norm = (data[i] - 128) / 128;
+          sumSq += norm * norm;
         }
-      }, 140);
+        const rms = Math.sqrt(sumSq / data.length);
+        const now = Date.now();
+        if (rms > 0.032) {
+          lastLoudAt = now;
+        }
+        // Smooth hysteresis: instant ON, gentle 340ms hold before OFF
+        const shouldSpeak = now - lastLoudAt < 340;
+        if (shouldSpeak !== isSpeaking) {
+          isSpeaking = shouldSpeak;
+          this.cb.onSpeaking?.(who, isSpeaking);
+        }
+      }, 90);
     } catch {
       // Speaking indicator is optional
     }
@@ -559,6 +640,14 @@ export class OnlineManager {
     if (this.vadTimers[who]) {
       clearInterval(this.vadTimers[who]);
       this.vadTimers[who] = null;
+    }
+    if (this.vadSources && this.vadSources[who]) {
+      try {
+        this.vadSources[who].disconnect();
+      } catch {
+        // ignore
+      }
+      this.vadSources[who] = null;
     }
     this.cb.onSpeaking?.(who, false);
   }
@@ -574,6 +663,14 @@ export class OnlineManager {
   stopVoice() {
     this.stopSpeakingMonitor("local");
     this.stopSpeakingMonitor("remote");
+    if (this.silentOsc) {
+      try {
+        this.silentOsc.stop();
+      } catch {
+        // ignore
+      }
+      this.silentOsc = null;
+    }
     if (this.mediaCall) {
       try {
         this.mediaCall.close();

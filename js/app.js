@@ -2,7 +2,7 @@ import { sound } from "./audio.js";
 import { getGlobalTrackIndex, getTokenPercent, renderBoard } from "./board.js";
 import { LudoGame } from "./game.js";
 import { Connect4Game, MemoryMatchGame, TicTacToeGame } from "./minigames.js?v=7";
-import { OnlineManager, normalizeRoomCode } from "./online.js?v=7";
+import { OnlineManager, normalizeRoomCode } from "./online.js?v=8";
 import { CATEGORY_LABELS, PromptDeck } from "./prompts.js";
 
 const PREFS_KEY = "ludo_for_two_prefs_v1";
@@ -1264,6 +1264,11 @@ $("btnVoice").addEventListener("click", handleToggleVoice);
 $("btnChatVoice").addEventListener("click", handleToggleVoice);
 $("btnChat").addEventListener("click", () => toggleChatDrawer());
 $("btnCloseChat").addEventListener("click", () => toggleChatDrawer(false));
+
+// Ensure mobile browsers unlock remote voice playback on any tap
+["pointerdown", "touchstart"].forEach((evt) => {
+  document.addEventListener(evt, () => online.unlockAudioPlayback(), { passive: true });
+});
 
 document.querySelectorAll(".react-chip").forEach((btn) => {
   btn.addEventListener("click", () => {

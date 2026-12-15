@@ -125,7 +125,7 @@ const online = new OnlineManager({
     $("btnVoice").classList.add("hidden");
     $("avatarP0").classList.remove("speaking");
     $("avatarP1").classList.remove("speaking");
-    $("brandSub").textContent = "Two-Player Edition";
+    $("brandSub").textContent = "6 Games • Chat & Voice";
     document.body.classList.remove("guest-view");
     updateHUD();
   },
@@ -1237,8 +1237,8 @@ $("btnShareInvite").addEventListener("click", async () => {
   if (!code) return;
   const url = getInviteUrl(code);
   const shareData = {
-    title: "Ludo Together",
-    text: `Join my Ludo Together game! Room code: ${code}`,
+    title: "Play Together",
+    text: `Join my Play Together room! Code: ${code}`,
     url,
   };
   if (navigator.share) {

@@ -1,7 +1,8 @@
 import { sound } from "./audio.js";
 import { getGlobalTrackIndex, getTokenPercent, renderBoard } from "./board.js";
 import { LudoGame } from "./game.js";
-import { OnlineManager, normalizeRoomCode } from "./online.js?v=5";
+import { Connect4Game, MemoryMatchGame, TicTacToeGame } from "./minigames.js?v=6";
+import { OnlineManager, normalizeRoomCode } from "./online.js?v=6";
 import { CATEGORY_LABELS, PromptDeck } from "./prompts.js";
 
 const PREFS_KEY = "ludo_for_two_prefs_v1";
@@ -40,6 +41,7 @@ const state = {
   playMode: "local", // "local" | "online"
   unreadChat: 0,
   chatOpen: false,
+  activeView: "hub", // "hub" | "ludo" | "tictactoe" | "connect4" | "memory"
 };
 
 function canActLocally(pid) {
@@ -85,6 +87,7 @@ const online = new OnlineManager({
       syncTokens();
       updateHUD();
       setupModal.classList.add("hidden");
+      showGameView("hub", { broadcast: false });
 
       const sendWelcome = () => {
         online.send({
@@ -96,11 +99,12 @@ const online = new OnlineManager({
           tokens: game.tokens,
           turn: game.turn,
           enabledCategories: state.enabledCategories,
+          activeView: state.activeView,
         });
       };
       sendWelcome();
       setTimeout(sendWelcome, 450);
-      showToast(`Partner joined room ${roomCode}! You're Player 1 ♥`, 2600);
+      showToast(`Partner joined room ${roomCode}! Pick a game to play ♥`, 2600);
     } else if (role === "guest") {
       document.body.classList.add("guest-view");
       // Actively request host's welcome snapshot (names, avatars, theme, state) until received
@@ -854,7 +858,8 @@ $("setupForm").addEventListener("submit", (e) => {
   syncTokens();
   updateHUD();
   setupModal.classList.add("hidden");
-  showToast(`Have fun, ${name0} & ${name1}! ♥`);
+  showGameView("hub", { broadcast: false });
+  showToast(`Welcome, ${name0} & ${name1}! Pick a game ♥`);
 });
 
 $("btnPromptSkip").addEventListener("click", () => {
@@ -1081,7 +1086,31 @@ async function handleOnlineMessage(msg) {
       syncTokens();
       updateHUD();
       setupModal.classList.add("hidden");
-      showToast(`Joined! You're ${game.players[1].name} (Bottom-Left) ♥`, 2600);
+      showGameView(msg.activeView || "hub", { broadcast: false });
+      showToast(`Joined! Pick a game with ${game.players[0].name} ♥`, 2600);
+      break;
+    }
+    case "switch-game": {
+      showGameView(msg.view || "hub", {
+        broadcast: false,
+        deck: msg.deck || null,
+        starter: msg.starter ?? 0,
+      });
+      break;
+    }
+    case "mg-ttt-move":
+    case "mg-ttt-reset": {
+      tttGame.handleRemote(msg);
+      break;
+    }
+    case "mg-c4-move":
+    case "mg-c4-reset": {
+      c4Game.handleRemote(msg);
+      break;
+    }
+    case "mg-mem-flip":
+    case "mg-mem-reset": {
+      memGame.handleRemote(msg);
       break;
     }
     case "roll": {
@@ -1258,6 +1287,99 @@ $("chatForm").addEventListener("submit", (e) => {
   if (online.isOnline()) {
     online.send({ type: "chat", pid: myPid, text });
   }
+});
+
+// ============================================================
+// Game Hub & Mini-Games Suite (Tic-Tac-Toe, Connect 4, Memory)
+// ============================================================
+const miniGameStage = $("miniGameStage");
+const gameHubEl = $("gameHub");
+const ludoArenaEl = $("ludoArena");
+
+const miniHooks = {
+  getPlayers: () => game.players,
+  canAct: (pid) => canActLocally(pid),
+  isOnline: () => online.isOnline(),
+  send: (payload) => {
+    if (online.isOnline()) online.send(payload);
+  },
+  onWin: (winnerPid) => {
+    game.wins[winnerPid] += 1;
+    persistPrefs();
+    updateHubScoreboard();
+    updateHUD();
+    burstParticles(75, "win");
+    showToast(`${game.players[winnerPid].name} wins! 🎉`, 2400);
+  },
+  sound: (name, arg) => {
+    if (name === "hop") sound.hop(arg || 0);
+    else if (name === "win") sound.win();
+    else if (name === "heart") sound.heart();
+    else if (name === "nope") sound.nope();
+  },
+  vibrate: (pat) => vibrate(pat),
+};
+
+const tttGame = new TicTacToeGame(miniGameStage, miniHooks);
+const c4Game = new Connect4Game(miniGameStage, miniHooks);
+const memGame = new MemoryMatchGame(miniGameStage, miniHooks);
+
+function updateHubScoreboard() {
+  $("hubAvatar0").textContent = game.players[0].avatar;
+  $("hubAvatar1").textContent = game.players[1].avatar;
+  $("hubName0").textContent = game.players[0].name;
+  $("hubName1").textContent = game.players[1].name;
+  $("hubWins0").textContent = String(game.wins[0]);
+  $("hubWins1").textContent = String(game.wins[1]);
+  $("hubHint").textContent = online.isOnline()
+    ? "Anyone can pick — launches on both phones at once!"
+    : "Tap any game to start playing together!";
+}
+
+function showGameView(view, { broadcast = true, deck = null, starter = 0 } = {}) {
+  state.activeView = view;
+  const isHub = view === "hub";
+  const isLudo = view === "ludo";
+
+  gameHubEl.classList.toggle("hidden", !isHub);
+  ludoArenaEl.classList.toggle("hidden", !isLudo);
+  miniGameStage.classList.toggle("hidden", isHub || isLudo);
+  $("btnHub").classList.toggle("hidden", isHub);
+
+  updateHubScoreboard();
+
+  if (view === "ludo") {
+    redrawBoard();
+    syncTokens();
+    updateHUD();
+  } else if (view === "tictactoe") {
+    tttGame.reset({ starter, broadcast: false });
+  } else if (view === "connect4") {
+    c4Game.reset({ starter, broadcast: false });
+  } else if (view === "memory") {
+    memGame.reset({ starter, deck, broadcast: false });
+  }
+
+  if (broadcast && online.isOnline()) {
+    const payload = { type: "switch-game", view, starter };
+    if (view === "memory") {
+      payload.deck = memGame.cards;
+    }
+    online.send(payload);
+  }
+}
+
+$("btnHub").addEventListener("click", () => {
+  showGameView("hub", { broadcast: true });
+});
+
+document.querySelectorAll(".game-tile").forEach((tile) => {
+  tile.addEventListener("click", () => {
+    const chosen = tile.dataset.game;
+    showGameView(chosen, { broadcast: true, starter: 0 });
+    const label = chosen === "tictactoe" ? "Tic-Tac-Toe" : chosen === "connect4" ? "Connect 4" : chosen === "memory" ? "Memory Match" : "Ludo";
+    showToast(`Starting ${label}! Have fun ♥`, 1800);
+  });
 });
 
 // ============================================================

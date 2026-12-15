@@ -13,7 +13,7 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=5" />
+    <link rel="stylesheet" href="styles.css?v=6" />
   </head>
   <body data-theme="rose-sage">
     <!-- Subtle floating ambiance particles -->
@@ -40,6 +40,10 @@
       </div>
 
       <div class="topbar-actions">
+        <button id="btnHub" class="pill-btn hidden" title="Choose a game" aria-label="Choose a game">
+          <span>🎮</span>
+          <span class="btn-label">Games</span>
+        </button>
         <button id="btnVoice" class="pill-btn voice-btn hidden" title="Toggle voice chat" aria-label="Toggle voice chat">
           <span id="voiceIcon">🎙️</span>
           <span class="btn-label" id="voiceLabel">Mic Off</span>
@@ -68,8 +72,63 @@
       </div>
     </header>
 
-    <!-- Main Game Layout -->
-    <main class="arena">
+    <!-- Game Hub / Choose What to Play -->
+    <section id="gameHub" class="game-hub hidden" aria-label="Choose a game">
+      <div class="hub-card">
+        <div class="hub-head">
+          <h2>Choose a Game</h2>
+          <p id="hubSubtitle">Pick what to play together right now!</p>
+        </div>
+
+        <div class="hub-scoreboard">
+          <div class="hub-score-player">
+            <span id="hubAvatar0">🌹</span>
+            <strong id="hubName0">Partner A</strong>
+            <span class="hub-wins p0" id="hubWins0">0</span>
+          </div>
+          <span class="hub-vs">♥</span>
+          <div class="hub-score-player">
+            <span class="hub-wins p1" id="hubWins1">0</span>
+            <strong id="hubName1">Partner B</strong>
+            <span id="hubAvatar1">🌿</span>
+          </div>
+        </div>
+
+        <div class="hub-grid">
+          <button type="button" class="game-tile" data-game="ludo">
+            <span class="game-tile-icon">🎲</span>
+            <strong>Ludo</strong>
+            <span>Classic board + prompt cards</span>
+          </button>
+
+          <button type="button" class="game-tile" data-game="tictactoe">
+            <span class="game-tile-icon">❌</span>
+            <strong>Tic-Tac-Toe</strong>
+            <span>Quick 3×3 best-of-rounds</span>
+          </button>
+
+          <button type="button" class="game-tile" data-game="connect4">
+            <span class="game-tile-icon">🟡</span>
+            <strong>Connect 4</strong>
+            <span>Drop discs to line up four</span>
+          </button>
+
+          <button type="button" class="game-tile" data-game="memory">
+            <span class="game-tile-icon">🧠</span>
+            <strong>Memory Match</strong>
+            <span>Flip &amp; match cozy pairs</span>
+          </button>
+        </div>
+
+        <p class="hub-hint" id="hubHint">Anyone can pick — it launches on both phones at once!</p>
+      </div>
+    </section>
+
+    <!-- Mini-Game Stage (Tic-Tac-Toe, Connect 4, Memory Match) -->
+    <main id="miniGameStage" class="mini-stage hidden"></main>
+
+    <!-- Main Game Layout (Ludo) -->
+    <main class="arena" id="ludoArena">
       <!-- Player 1 Card (Rose / Bottom-Left) -->
       <aside class="player-card" id="cardP0" data-player="0">
         <div class="player-card-glow"></div>
@@ -523,6 +582,6 @@
     </aside>
 
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-    <script type="module" src="js/app.js?v=5"></script>
+    <script type="module" src="js/app.js?v=6"></script>
   </body>
 </html>

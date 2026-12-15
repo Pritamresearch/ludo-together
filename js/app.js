@@ -96,6 +96,15 @@ const online = new OnlineManager({
         enabledCategories: state.enabledCategories,
       });
       showToast(`Partner joined room ${roomCode}! You're Player 1 ♥`, 2600);
+    } else if (role === "guest") {
+      // Guest shares their own chosen name & avatar automatically
+      const myName = $("inputName1").value.trim() || game.players[1].name;
+      const myAvatar = $("pickerP1")?.dataset.selected || game.players[1].avatar;
+      online.send({
+        type: "guest-hello",
+        name: myName,
+        avatar: myAvatar,
+      });
     }
   },
   onClose: () => {
@@ -930,10 +939,16 @@ window.addEventListener("keydown", (e) => {
 // ============================================================
 function setOnlineStatus(text, kind = "info") {
   const el = $("onlineStatus");
-  if (!el) return;
-  el.textContent = text;
-  el.classList.toggle("connected", kind === "connected");
-  el.classList.toggle("error", kind === "error");
+  const dot = $("onlineDot");
+  if (el) {
+    el.textContent = text;
+    el.classList.toggle("connected", kind === "connected");
+    el.classList.toggle("error", kind === "error");
+  }
+  if (dot) {
+    dot.classList.toggle("connected", kind === "connected");
+    dot.classList.toggle("error", kind === "error");
+  }
 }
 
 function updateVoiceUI({ micEnabled } = {}) {
@@ -1045,6 +1060,26 @@ async function handleOnlineMessage(msg) {
       showToast(`Joined! You're Player 2 (${game.players[1].name}) ♥`, 2600);
       break;
     }
+    case "guest-hello": {
+      if (msg.name || msg.avatar) {
+        game.players[1] = {
+          name: msg.name || game.players[1].name,
+          avatar: msg.avatar || game.players[1].avatar,
+        };
+        redrawBoard();
+        updateHUD();
+        online.send({ type: "players-sync", players: game.players });
+      }
+      break;
+    }
+    case "players-sync": {
+      if (Array.isArray(msg.players) && msg.players.length === 2) {
+        game.players = msg.players;
+        redrawBoard();
+        updateHUD();
+      }
+      break;
+    }
     case "roll": {
       await handleRoll(msg.pid, { remote: true, forcedValue: msg.value });
       break;
@@ -1091,38 +1126,102 @@ async function handleOnlineMessage(msg) {
   }
 }
 
-$("tabLocal").addEventListener("click", () => setPlayMode("local"));
-$("tabOnline").addEventListener("click", () => setPlayMode("online"));
+function getInviteUrl(code) {
+  return `${window.location.origin}${window.location.pathname}?room=${code}`;
+}
 
-$("btnCreateRoom").addEventListener("click", async () => {
+async function waitForPeerLibrary(maxMs = 5000) {
+  const start = Date.now();
+  while (typeof window.Peer !== "function" && Date.now() - start < maxMs) {
+    await sleep(150);
+  }
+}
+
+async function createRoomAuto(forceNew = false) {
+  if (!forceNew && online.roomCode && online.role === "host") return;
   try {
+    await waitForPeerLibrary();
     const code = await online.createRoom();
     $("displayRoomCode").textContent = code;
     $("roomInfoBox").classList.remove("hidden");
-    showToast(`Room ${code} ready! Copy the link to share ♥`, 2500);
   } catch (err) {
-    setOnlineStatus(err.message || "Could not create room.", "error");
+    setOnlineStatus(err.message || "Could not create room. Tap retry.", "error");
     showToast(err.message || "Could not create room.", 2600);
+  }
+}
+
+async function joinRoomAuto(rawCode) {
+  const code = normalizeRoomCode(rawCode);
+  if (code.length < 3) {
+    showToast("Enter the room code from your partner.", 2200);
+    return;
+  }
+  try {
+    await waitForPeerLibrary();
+    $("roomInfoBox").classList.add("hidden");
+    await online.joinRoom(code);
+  } catch (err) {
+    setOnlineStatus(err.message || "Could not join room. Check the code and retry.", "error");
+    showToast(err.message || "Could not join room.", 2600);
+  }
+}
+
+$("tabLocal").addEventListener("click", () => setPlayMode("local"));
+$("tabOnline").addEventListener("click", () => {
+  setPlayMode("online");
+  // One-tap UX: automatically create a room as soon as you open Online tab
+  const typed = normalizeRoomCode($("inputRoomCode").value);
+  if (!online.connected && !typed) {
+    createRoomAuto(false);
   }
 });
 
-$("btnJoinRoom").addEventListener("click", async () => {
-  const code = normalizeRoomCode($("inputRoomCode").value);
+$("btnCreateRoom").addEventListener("click", () => createRoomAuto(true));
+
+$("btnJoinRoom").addEventListener("click", () => {
+  joinRoomAuto($("inputRoomCode").value);
+});
+
+$("inputRoomCode").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    joinRoomAuto($("inputRoomCode").value);
+  }
+});
+
+$("btnShareInvite").addEventListener("click", async () => {
+  const code = online.roomCode;
+  if (!code) return;
+  const url = getInviteUrl(code);
+  const shareData = {
+    title: "Ludo Together",
+    text: `Join my Ludo Together game! Room code: ${code}`,
+    url,
+  };
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+    }
+  }
+  // Fallback to copy link on desktop
   try {
-    await online.joinRoom(code);
-  } catch (err) {
-    setOnlineStatus(err.message || "Could not join room.", "error");
-    showToast(err.message || "Could not join room.", 2600);
+    await navigator.clipboard.writeText(url);
+    showToast("Invite link copied! Paste it in WhatsApp/Messages 📋", 2600);
+  } catch {
+    showToast(`Share code: ${code}`, 2600);
   }
 });
 
 $("btnCopyInvite").addEventListener("click", async () => {
   const code = online.roomCode;
   if (!code) return;
-  const url = `${window.location.origin}${window.location.pathname}?room=${code}`;
+  const url = getInviteUrl(code);
   try {
     await navigator.clipboard.writeText(url);
-    showToast("Invite link copied! Send it to your partner 📋", 2400);
+    showToast("Invite link copied! 📋", 2200);
   } catch {
     showToast(`Share code: ${code}`, 2600);
   }
@@ -1167,11 +1266,12 @@ syncTokens();
 updateHUD();
 openSetupModal();
 
-// Auto-fill invite room code if opened via ?room=XXXX link
+// Auto-join immediately when opened via ?room=XXXX invite link!
 const params = new URLSearchParams(window.location.search);
 const inviteRoom = normalizeRoomCode(params.get("room"));
-if (inviteRoom.length >= 4) {
+if (inviteRoom.length >= 3) {
   setPlayMode("online");
   $("inputRoomCode").value = inviteRoom;
-  setOnlineStatus(`Ready to join room ${inviteRoom} — tap Join!`);
+  setOnlineStatus(`Joining room ${inviteRoom} automatically…`, "connecting");
+  joinRoomAuto(inviteRoom);
 }

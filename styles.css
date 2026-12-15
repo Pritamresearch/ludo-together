@@ -1990,12 +1990,94 @@ body[data-theme="midnight-gold"] #displayRoomCode {
   height: auto !important;
 }
 
+.room-code-wrap {
+  min-width: 0;
+}
+
+.room-share-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.online-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.online-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  flex-shrink: 0;
+  animation: dot-pulse 1.3s ease-in-out infinite;
+}
+
+.online-dot.connected {
+  background: #2a8576;
+  animation: none;
+}
+
+.online-dot.error {
+  background: var(--p0);
+  animation: none;
+}
+
+@keyframes dot-pulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.7; }
+  50% { transform: scale(1.22); opacity: 1; }
+}
+
+.online-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.online-divider::before,
+.online-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.join-group.full {
+  width: 100%;
+}
+
+.link-retry {
+  align-self: center;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 6px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link-retry:hover {
+  color: var(--ink);
+}
+
 .online-status {
   margin: 0;
-  font-size: 0.79rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--ink-muted);
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .online-status.connected {
@@ -2226,13 +2308,15 @@ body[data-theme="midnight-gold"] #displayRoomCode {
     font-size: 16px;
   }
 
-  .join-group .ghost-btn.compact {
+  .room-share-actions .primary-btn.compact,
+  .join-group .primary-btn.compact,
+  .join-group .ghost-btn.compact,
+  .chat-form .primary-btn.compact {
     width: auto;
     min-height: 40px;
   }
 
-  .chat-form .primary-btn.compact {
-    width: auto;
-    min-height: 40px;
+  .room-info {
+    flex-wrap: wrap;
   }
 }

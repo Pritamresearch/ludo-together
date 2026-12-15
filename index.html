@@ -243,38 +243,47 @@
 
           <!-- Online Room Panel -->
           <div id="onlinePanel" class="online-panel hidden">
-            <div class="online-row">
-              <button type="button" id="btnCreateRoom" class="primary-btn compact">
-                Create Room
-              </button>
-              <div class="join-group">
-                <input
-                  type="text"
-                  id="inputRoomCode"
-                  maxlength="8"
-                  placeholder="Room code"
-                  autocomplete="off"
-                  autocapitalize="characters"
-                />
-                <button type="button" id="btnJoinRoom" class="ghost-btn compact">
-                  Join
+            <div id="roomInfoBox" class="room-info hidden">
+              <div class="room-code-wrap">
+                <span class="room-code-label">Your Room Code</span>
+                <strong id="displayRoomCode">----</strong>
+              </div>
+              <div class="room-share-actions">
+                <button type="button" id="btnShareInvite" class="primary-btn compact">
+                  📤 Share
+                </button>
+                <button type="button" id="btnCopyInvite" class="pill-btn compact-copy">
+                  📋 Copy
                 </button>
               </div>
             </div>
 
-            <div id="roomInfoBox" class="room-info hidden">
-              <div>
-                <span class="room-code-label">Room Code</span>
-                <strong id="displayRoomCode">-----</strong>
-              </div>
-              <button type="button" id="btnCopyInvite" class="pill-btn compact-copy">
-                📋 Copy Link
+            <div class="online-status-row">
+              <span id="onlineDot" class="online-dot"></span>
+              <p id="onlineStatus" class="online-status">
+                Setting up your room…
+              </p>
+            </div>
+
+            <div class="online-divider"><span>or join partner's room</span></div>
+
+            <div class="join-group full">
+              <input
+                type="text"
+                id="inputRoomCode"
+                maxlength="8"
+                placeholder="Enter 4-letter code"
+                autocomplete="off"
+                autocapitalize="characters"
+              />
+              <button type="button" id="btnJoinRoom" class="primary-btn compact">
+                Join
               </button>
             </div>
 
-            <p id="onlineStatus" class="online-status">
-              Create a room and share the link so you can play, text &amp; voice chat from two phones.
-            </p>
+            <button type="button" id="btnCreateRoom" class="link-retry">
+              ↻ Generate a new room code
+            </button>
           </div>
 
           <div class="players-grid">

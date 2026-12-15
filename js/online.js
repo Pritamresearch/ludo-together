@@ -1,9 +1,20 @@
 // Zero-backend Online Multiplayer, Text Chat & WebRTC Voice Chat (via PeerJS)
+// Optimized for mobile pass-to-WhatsApp switching, auto-reconnect, and auto-retry joining.
 
 const ID_PREFIX = "ludo-together-room-";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-export function generateRoomCode(length = 5) {
+const ICE_CONFIG = {
+  iceCandidatePoolSize: 10,
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:stun.cloudflare.com:3478" },
+  ],
+};
+
+export function generateRoomCode(length = 4) {
   let out = "";
   for (let i = 0; i < length; i++) {
     out += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
@@ -35,6 +46,15 @@ export class OnlineManager {
     this.voiceActive = false;
     this.vadTimers = { local: null, remote: null };
     this.audioCtx = null;
+    this.heartbeatTimer = null;
+    this.cancelJoin = false;
+    this.reconnectTimer = null;
+    this.wakeLock = null;
+
+    this.boundVisibility = () => this.handleVisibilityReturn();
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", this.boundVisibility);
+    }
   }
 
   get myPlayerId() {
@@ -50,7 +70,7 @@ export class OnlineManager {
   ensurePeerLoaded() {
     if (typeof window.Peer !== "function") {
       throw new Error(
-        "Online library didn't load. Check your internet connection and refresh the page."
+        "Still loading online module — please check your internet and try again."
       );
     }
   }
@@ -59,43 +79,119 @@ export class OnlineManager {
     this.cb.onStatus?.(text, kind);
   }
 
+  async requestWakeLock() {
+    try {
+      if ("wakeLock" in navigator && !this.wakeLock) {
+        this.wakeLock = await navigator.wakeLock.request("screen");
+        this.wakeLock.addEventListener("release", () => {
+          this.wakeLock = null;
+        });
+      }
+    } catch {
+      // Ignore if unsupported or denied
+    }
+  }
+
+  releaseWakeLock() {
+    if (this.wakeLock) {
+      this.wakeLock.release().catch(() => {});
+      this.wakeLock = null;
+    }
+  }
+
+  handleVisibilityReturn() {
+    if (document.visibilityState !== "visible") return;
+    if (this.connected) {
+      this.requestWakeLock();
+    }
+    // Mobile browsers often pause the PeerJS signaling socket when switching to WhatsApp
+    if (this.peer && !this.peer.destroyed && this.peer.disconnected) {
+      try {
+        this.peer.reconnect();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  scheduleSignalingReconnect() {
+    if (this.reconnectTimer) return;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.peer && !this.peer.destroyed && this.peer.disconnected) {
+        try {
+          this.peer.reconnect();
+        } catch {
+          // ignore
+        }
+      }
+    }, 1500);
+  }
+
+  startHeartbeat() {
+    this.stopHeartbeat();
+    this.heartbeatTimer = setInterval(() => {
+      if (this.conn && this.conn.open) {
+        try {
+          this.conn.send({ type: "__ping" });
+        } catch {
+          // ignore
+        }
+      }
+    }, 6000);
+  }
+
+  stopHeartbeat() {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  }
+
   async createRoom(preferredCode = null) {
     this.disconnect();
     this.ensurePeerLoaded();
 
-    const code = normalizeRoomCode(preferredCode) || generateRoomCode(5);
+    const code = normalizeRoomCode(preferredCode) || generateRoomCode(4);
     this.roomCode = code;
     this.role = "host";
     const peerId = ID_PREFIX + code;
 
-    this.setStatus("Creating room…", "connecting");
+    this.setStatus("Creating your room…", "connecting");
 
     return new Promise((resolve, reject) => {
       let settled = false;
       const peer = new window.Peer(peerId, {
         debug: 0,
-        config: {
-          iceServers: [
-            { urls: "stun:stun.l.google.com:19302" },
-            { urls: "stun:stun1.l.google.com:19302" },
-          ],
-        },
+        config: ICE_CONFIG,
       });
       this.peer = peer;
 
-      peer.on("open", () => {
+      const openTimeout = setTimeout(() => {
         if (!settled) {
           settled = true;
-          this.setStatus(`Waiting for partner • Code: ${code}`, "waiting");
+          this.setStatus("Network is slow — tap Retry.", "error");
+          reject(new Error("Timed out creating room. Please try again."));
+        }
+      }, 15000);
+
+      peer.on("open", () => {
+        clearTimeout(openTimeout);
+        this.requestWakeLock();
+        if (!settled) {
+          settled = true;
+          this.setStatus(`Ready! Share the link or code ${code}`, "waiting");
           resolve(code);
         }
       });
 
       peer.on("connection", (conn) => {
-        if (this.conn && this.conn.open) {
+        // Replace stale closed connection cleanly
+        if (this.conn && this.conn.open && this.conn.peer !== conn.peer) {
           conn.close();
           return;
         }
+        this.setStatus("Partner found! Connecting…", "connecting");
         this.attachConnection(conn);
       });
 
@@ -103,118 +199,179 @@ export class OnlineManager {
         this.handleIncomingCall(call);
       });
 
+      peer.on("disconnected", () => {
+        if (!this.connected) {
+          this.setStatus(`Waiting for partner • Code: ${code}`, "waiting");
+        }
+        this.scheduleSignalingReconnect();
+      });
+
       peer.on("error", (err) => {
+        clearTimeout(openTimeout);
+        if (err.type === "unavailable-id" && !settled) {
+          settled = true;
+          this.createRoom(generateRoomCode(4)).then(resolve).catch(reject);
+          return;
+        }
         const msg =
-          err.type === "unavailable-id"
-            ? "That room code is already in use. Trying another…"
+          err.type === "network"
+            ? "Connection lost — checking network…"
             : err.message || "Could not create room.";
         if (!settled) {
           settled = true;
-          if (err.type === "unavailable-id") {
-            this.createRoom(generateRoomCode(5)).then(resolve).catch(reject);
-            return;
-          }
           this.setStatus(msg, "error");
           reject(new Error(msg));
-        } else {
+        } else if (err.type !== "peer-unavailable") {
           this.cb.onError?.(msg);
         }
-      });
-
-      peer.on("disconnected", () => {
-        if (this.connected) return;
-        this.setStatus("Connection paused. Reconnecting…", "error");
       });
     });
   }
 
-  async joinRoom(rawCode) {
+  async joinRoom(rawCode, { maxAttempts = 6 } = {}) {
     this.disconnect();
     this.ensurePeerLoaded();
 
     const code = normalizeRoomCode(rawCode);
-    if (code.length < 4) {
+    if (code.length < 3) {
       throw new Error("Please enter a valid room code.");
     }
 
+    this.cancelJoin = false;
     this.roomCode = code;
     this.role = "guest";
     this.remotePeerId = ID_PREFIX + code;
-    this.setStatus(`Joining room ${code}…`, "connecting");
 
-    return new Promise((resolve, reject) => {
-      let settled = false;
-      const peer = new window.Peer({
-        debug: 0,
-        config: {
-          iceServers: [
-            { urls: "stun:stun.l.google.com:19302" },
-            { urls: "stun:stun1.l.google.com:19302" },
-          ],
-        },
+    const peer = new window.Peer({
+      debug: 0,
+      config: ICE_CONFIG,
+    });
+    this.peer = peer;
+
+    peer.on("call", (call) => {
+      this.handleIncomingCall(call);
+    });
+
+    peer.on("disconnected", () => {
+      this.scheduleSignalingReconnect();
+    });
+
+    // Wait for guest signaling socket to open
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("Could not reach server. Try again.")), 12000);
+      peer.once("open", () => {
+        clearTimeout(t);
+        resolve();
       });
-      this.peer = peer;
+      peer.once("error", (err) => {
+        clearTimeout(t);
+        reject(new Error(err.message || "Could not start connection."));
+      });
+    });
 
-      const timeout = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          this.disconnect();
-          reject(new Error("Room not found or timed out. Check the code and try again."));
+    // Auto-retry loop: seamlessly connects even if host briefly switched to WhatsApp
+    let lastError = "Room not found yet.";
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (this.cancelJoin || !this.peer || this.peer.destroyed) {
+        throw new Error("Cancelled joining.");
+      }
+
+      this.setStatus(
+        attempt === 1
+          ? `Connecting to room ${code}…`
+          : `Looking for room ${code}… (try ${attempt}/${maxAttempts})`,
+        "connecting"
+      );
+
+      try {
+        await this.attemptDataConnect(peer, this.remotePeerId, 5200);
+        this.requestWakeLock();
+        return code;
+      } catch (err) {
+        lastError = err.message || lastError;
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 1500));
         }
-      }, 15000);
+      }
+    }
 
-      peer.on("open", () => {
-        const conn = peer.connect(this.remotePeerId, { reliable: true });
-        this.attachConnection(conn, () => {
-          clearTimeout(timeout);
-          if (!settled) {
-            settled = true;
-            resolve(code);
+    this.setStatus(`Couldn't find room ${code}. Ask your partner to open the game.`, "error");
+    throw new Error(lastError);
+  }
+
+  attemptDataConnect(peer, remoteId, timeoutMs = 5200) {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const conn = peer.connect(remoteId, {
+        reliable: true,
+        serialization: "json",
+      });
+
+      const timer = setTimeout(() => {
+        if (!done) {
+          done = true;
+          try {
+            conn.close();
+          } catch {
+            // ignore
           }
-        });
+          reject(new Error("Partner didn't respond yet."));
+        }
+      }, timeoutMs);
+
+      const onPeerErr = (err) => {
+        if (!done && err.type === "peer-unavailable") {
+          done = true;
+          clearTimeout(timer);
+          peer.off("error", onPeerErr);
+          reject(new Error("Room not active yet."));
+        }
+      };
+
+      peer.on("error", onPeerErr);
+
+      conn.once("open", () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        peer.off("error", onPeerErr);
+        this.attachConnection(conn);
+        resolve(conn);
       });
 
-      peer.on("call", (call) => {
-        this.handleIncomingCall(call);
-      });
-
-      peer.on("error", (err) => {
-        clearTimeout(timeout);
-        const msg =
-          err.type === "peer-unavailable"
-            ? `Room "${code}" not found. Make sure your partner created it first.`
-            : err.message || "Could not join room.";
-        if (!settled) {
-          settled = true;
-          this.setStatus(msg, "error");
-          reject(new Error(msg));
-        } else {
-          this.cb.onError?.(msg);
+      conn.once("error", () => {
+        if (!done) {
+          done = true;
+          clearTimeout(timer);
+          peer.off("error", onPeerErr);
+          reject(new Error("Connection attempt failed."));
         }
       });
     });
   }
 
-  attachConnection(conn, onOpenOnce = null) {
+  attachConnection(conn) {
     this.conn = conn;
     this.remotePeerId = conn.peer;
-
-    conn.on("open", () => {
-      this.connected = true;
-      this.setStatus(`Connected • Room ${this.roomCode}`, "connected");
-      if (onOpenOnce) onOpenOnce();
-      this.cb.onOpen?.({ role: this.role, roomCode: this.roomCode });
-    });
+    this.connected = true;
+    this.startHeartbeat();
+    this.setStatus(`Connected • Room ${this.roomCode}`, "connected");
+    this.cb.onOpen?.({ role: this.role, roomCode: this.roomCode });
 
     conn.on("data", (payload) => {
-      if (payload && typeof payload === "object") {
-        this.cb.onData?.(payload);
+      if (!payload || typeof payload !== "object") return;
+      if (payload.type === "__ping") {
+        this.send({ type: "__pong" });
+        return;
       }
+      if (payload.type === "__pong") return;
+      this.cb.onData?.(payload);
     });
 
     conn.on("close", () => {
       const wasConnected = this.connected;
       this.connected = false;
+      this.stopHeartbeat();
       this.stopVoice();
       if (wasConnected) {
         this.setStatus("Partner disconnected", "error");
@@ -229,8 +386,12 @@ export class OnlineManager {
 
   send(payload) {
     if (this.conn && this.conn.open) {
-      this.conn.send(payload);
-      return true;
+      try {
+        this.conn.send(payload);
+        return true;
+      } catch {
+        return false;
+      }
     }
     return false;
   }
@@ -253,7 +414,7 @@ export class OnlineManager {
   async getMicStream() {
     if (this.localStream) return this.localStream;
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("Voice chat requires a secure HTTPS link or localhost.");
+      throw new Error("Voice chat requires HTTPS or localhost.");
     }
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -271,20 +432,19 @@ export class OnlineManager {
 
   async toggleMic() {
     if (!this.connected) {
-      throw new Error("Connect to a room first to use voice chat.");
+      throw new Error("Connect with your partner first to use voice chat.");
     }
 
-    // If voice call isn't started yet, acquire mic and call partner
     if (!this.localStream) {
       const stream = await this.getMicStream();
       this.voiceActive = true;
+      // Always initiate a fresh bidirectional call with our mic track
       this.startCall(stream);
       this.emitVoiceState();
       this.send({ type: "voice-status", active: true, muted: false });
       return { micOn: true };
     }
 
-    // Already have stream: toggle track enabled
     this.micEnabled = !this.micEnabled;
     this.localStream.getAudioTracks().forEach((t) => {
       t.enabled = this.micEnabled;
@@ -312,7 +472,6 @@ export class OnlineManager {
 
   async handleIncomingCall(call) {
     try {
-      // If local user hasn't turned on mic yet, answer receive-only first
       if (this.localStream) {
         call.answer(this.localStream);
       } else {
@@ -333,7 +492,7 @@ export class OnlineManager {
       const audio = this.ensureRemoteAudio();
       audio.srcObject = remoteStream;
       audio.play().catch(() => {
-        // Mobile autoplay fallback: user interaction will resume playback
+        // Autoplay fallback: user gesture resumes audio
       });
       this.startSpeakingMonitor("remote", remoteStream);
     });
@@ -426,6 +585,13 @@ export class OnlineManager {
   }
 
   disconnect() {
+    this.cancelJoin = true;
+    this.stopHeartbeat();
+    this.releaseWakeLock();
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     this.stopVoice();
     if (this.conn) {
       try {

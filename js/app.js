@@ -54,6 +54,7 @@ const online = new OnlineManager({
     $("btnChat").classList.remove("hidden");
     $("chatRoomTag").textContent = `Room ${roomCode}`;
     $("brandSub").textContent = `Online • ${roomCode}`;
+    document.body.classList.toggle("guest-view", role === "guest");
     appendSystemMessage(`Connected to room ${roomCode}! Say hi 👋`);
 
     if (role === "host") {
@@ -105,6 +106,7 @@ const online = new OnlineManager({
     $("avatarP0").classList.remove("speaking");
     $("avatarP1").classList.remove("speaking");
     $("brandSub").textContent = "Two-Player Edition";
+    document.body.classList.remove("guest-view");
     updateHUD();
   },
   onError: (msg) => {

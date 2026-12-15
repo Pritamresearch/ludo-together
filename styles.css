@@ -2112,6 +2112,46 @@ body[data-theme="midnight-gold"] #displayRoomCode {
 }
 
 /* Live Chat Drawer */
+/* Guest Perspective: rotate board 180° so Player 2 sits at Bottom-Left */
+body.guest-view #boardWrap {
+  transform: rotate(180deg);
+}
+
+body.guest-view #boardWrap .token-inner {
+  transform: rotate(180deg);
+}
+
+body.guest-view #ludoSvg text {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(180deg);
+}
+
+/* Also swap Player 1 & Player 2 card positions so "You" is always on the left */
+body.guest-view #cardP1 {
+  order: -1;
+}
+
+body.guest-view #cardP0 {
+  order: 2;
+}
+
+/* Keep board-stage centered on desktop and first on mobile */
+body.guest-view .board-stage {
+  order: 0;
+}
+
+@media (max-width: 1020px) {
+  body.guest-view .board-stage {
+    order: -2;
+  }
+}
+
+/* Float-free subtle transition */
+#boardWrap {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .chat-drawer {
   position: fixed;
   right: 18px;

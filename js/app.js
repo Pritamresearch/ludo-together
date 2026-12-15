@@ -1,7 +1,7 @@
 import { sound } from "./audio.js";
 import { getGlobalTrackIndex, getTokenPercent, renderBoard } from "./board.js";
 import { LudoGame } from "./game.js";
-import { OnlineManager, normalizeRoomCode } from "./online.js";
+import { OnlineManager, normalizeRoomCode } from "./online.js?v=4";
 import { CATEGORY_LABELS, PromptDeck } from "./prompts.js";
 
 const PREFS_KEY = "ludo_for_two_prefs_v1";
@@ -97,6 +97,14 @@ const online = new OnlineManager({
         enabledCategories: state.enabledCategories,
       });
       showToast(`Partner joined room ${roomCode}! You're Player 1 ♥`, 2600);
+    } else if (role === "guest") {
+      document.body.classList.add("guest-view");
+      // Ask host for welcome snapshot as a safety net
+      setTimeout(() => {
+        if (!state.hasActiveMatch && online.isOnline()) {
+          online.send({ type: "request-welcome" });
+        }
+      }, 800);
     }
   },
   onClose: () => {
@@ -1035,6 +1043,21 @@ async function handleToggleVoice() {
 
 async function handleOnlineMessage(msg) {
   switch (msg.type) {
+    case "request-welcome": {
+      if (online.role === "host") {
+        online.send({
+          type: "welcome",
+          theme: state.theme,
+          players: game.players,
+          settings: game.settings,
+          wins: game.wins,
+          tokens: game.tokens,
+          turn: game.turn,
+          enabledCategories: state.enabledCategories,
+        });
+      }
+      break;
+    }
     case "welcome": {
       if (msg.theme) applyTheme(msg.theme);
       game.updateConfig({ players: msg.players, settings: msg.settings });

@@ -353,10 +353,20 @@ export class OnlineManager {
   attachConnection(conn) {
     this.conn = conn;
     this.remotePeerId = conn.peer;
-    this.connected = true;
-    this.startHeartbeat();
-    this.setStatus(`Connected • Room ${this.roomCode}`, "connected");
-    this.cb.onOpen?.({ role: this.role, roomCode: this.roomCode });
+
+    const markOpen = () => {
+      if (this.connected && this.conn === conn) return;
+      this.connected = true;
+      this.startHeartbeat();
+      this.setStatus(`Connected • Room ${this.roomCode}`, "connected");
+      this.cb.onOpen?.({ role: this.role, roomCode: this.roomCode });
+    };
+
+    if (conn.open) {
+      markOpen();
+    } else {
+      conn.once("open", markOpen);
+    }
 
     conn.on("data", (payload) => {
       if (!payload || typeof payload !== "object") return;
